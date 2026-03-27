@@ -1,0 +1,4 @@
+src/screens/SignUpScreen.tsx(57,54): error TS2339: Property 'error' does not exist on type '{ ok: true; user: UserSession; } | { ok: false; error: string; }'.
+  Property 'error' does not exist on type '{ ok: true; user: UserSession; }'.
+src/screens/SignUpScreen.tsx(65,84): error TS2339: Property 'error' does not exist on type '{ ok: true; } | { ok: false; error: string; }'.
+  Property 'error' does not exist on type '{ ok: true; }'.

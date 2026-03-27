@@ -8,6 +8,7 @@ import {
   SafeAreaView,
   TextInput,
   useWindowDimensions,
+  Image,
 } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -40,6 +41,12 @@ export function EmployeeOnboardingProcessScreen() {
   const [nationality, setNationality] = useState("Filipino");
   const [civilStatus, setCivilStatus] = useState("Single");
 
+  // Emergency Contact State
+  const [emerName, setEmerName] = useState("");
+  const [emerRel, setEmerRel] = useState("");
+  const [emerPhone, setEmerPhone] = useState("");
+  const [emerEmail, setEmerEmail] = useState("");
+
   // Documents State
   const [documents, setDocuments] = useState([
     { id: "bir", name: "BIR 1902 / 2316", status: "Pending", fileName: "No file uploaded", required: true },
@@ -68,7 +75,47 @@ export function EmployeeOnboardingProcessScreen() {
     },
   ]);
 
+  const [handbookModalVisible, setHandbookModalVisible] = useState(false);
+  const [handbookScrolled, setHandbookScrolled] = useState(false);
+  const [conductModalVisible, setConductModalVisible] = useState(false);
+
+  const [equipmentList, setEquipmentList] = useState([
+    {
+      id: "laptop",
+      name: "Laptop Computer",
+      description: "Select your preferred laptop model for work",
+      deliveryMethod: "-",
+      status: "Issued",
+      proofFileName: null as string | null,
+      required: true,
+      requested: true,
+    },
+    {
+      id: "monitor",
+      name: "External Monitor",
+      description: "Request additional monitors for your workstation",
+      deliveryMethod: "-",
+      status: "Pending",
+      proofFileName: null as string | null,
+      required: false,
+      requested: false,
+    },
+    {
+      id: "headset",
+      name: "Headset",
+      description: "Noise-canceling headset for meetings and calls",
+      deliveryMethod: "-",
+      status: "Pending",
+      proofFileName: null as string | null,
+      required: true,
+      requested: false,
+    },
+  ]);
+
   const [sampleModalVisible, setSampleModalVisible] = useState(false);
+  const [deliveryModalVisible, setDeliveryModalVisible] = useState(false);
+  const [deliveryMethod, setDeliveryMethod] = useState<"office" | "delivery">("office");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
 
   const [selectedDocForSample, setSelectedDocForSample] = useState<string | null>(null);
 
@@ -96,12 +143,52 @@ export function EmployeeOnboardingProcessScreen() {
     setSampleModalVisible(true);
   };
 
-  const handleToggleTask = (taskId: string) => {
+  const handleCompleteTask = (taskId: string) => {
     setOnboardingTasks(prev => prev.map(task => 
       task.id === taskId 
-        ? { ...task, status: task.status === "Pending" ? "Completed" : "Pending" } 
+        ? { ...task, status: "Completed" } 
         : task
     ));
+    if (taskId === "handbook") setHandbookModalVisible(false);
+    if (taskId === "conduct") setConductModalVisible(false);
+  };
+
+  const handleUploadEquipment = async (eqId: string) => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["application/pdf", "image/*"],
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled) {
+        setEquipmentList(prev => prev.map(eq => 
+          eq.id === eqId 
+            ? { ...eq, status: "Submitted", proofFileName: result.assets[0].name } 
+            : eq
+        ));
+      }
+    } catch (error) {
+      console.log("Error picking document:", error);
+    }
+  };
+
+  const handleToggleEquipmentRequest = (eqId: string) => {
+    setEquipmentList(prev => prev.map(eq => 
+      eq.id === eqId ? { ...eq, requested: !eq.requested } : eq
+    ));
+  };
+
+  const handleSubmitEquipment = () => {
+    setEquipmentList(prev => prev.map(eq => {
+      if (eq.requested && eq.status === "Pending" && eq.deliveryMethod === "-") {
+        return { 
+          ...eq, 
+          deliveryMethod: deliveryMethod === "office" ? "Claim in Office" : "Request Delivery"
+        };
+      }
+      return eq;
+    }));
+    setDeliveryModalVisible(false);
   };
 
   const getStatusStyle = (status: string) => {
@@ -285,6 +372,39 @@ export function EmployeeOnboardingProcessScreen() {
                   </View>
                 </View>
 
+                {/* Emergency Contact Information */}
+                <View style={{ marginTop: 24, padding: 24, borderWidth: 1, borderColor: Colors.border, borderRadius: 12 }}>
+                  <Text style={styles.sectionHeader}>Emergency Contact Information</Text>
+                  <Text style={styles.sectionSubtitle}>Enter your emergency contact details</Text>
+
+                  <View style={styles.formGrid}>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.label}>Name *</Text>
+                      <TextInput style={styles.input} value={emerName} onChangeText={setEmerName} />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.label}>Relationship *</Text>
+                      <TextInput style={styles.input} value={emerRel} onChangeText={setEmerRel} />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.label}>Phone Number *</Text>
+                      <TextInput style={styles.input} value={emerPhone} onChangeText={setEmerPhone} keyboardType="phone-pad" />
+                    </View>
+
+                    <View style={styles.inputGroupFull}>
+                      <Text style={styles.label}>Email Address</Text>
+                      <TextInput 
+                        style={styles.input} 
+                        value={emerEmail} 
+                        onChangeText={setEmerEmail} 
+                        keyboardType="email-address" 
+                      />
+                    </View>
+                  </View>
+                </View>
+
                 <Pressable style={styles.saveButton}>
                   <Text style={styles.saveButtonText}>Save Profile Information</Text>
                 </Pressable>
@@ -376,13 +496,6 @@ export function EmployeeOnboardingProcessScreen() {
           {/* Tab Content: Tasks */}
           {activeTab === "Tasks" && (
             <View style={styles.tabContent}>
-              <View style={styles.contentHeader}>
-                <View>
-                  <Text style={styles.contentTitle}>Onboarding Tasks</Text>
-                  <Text style={styles.contentSubtitle}>Review and complete assigned tasks</Text>
-                </View>
-              </View>
-
               <View style={styles.taskList}>
                 {onboardingTasks.map((task) => (
                   <View key={task.id} style={styles.taskCard}>
@@ -394,34 +507,26 @@ export function EmployeeOnboardingProcessScreen() {
                         </Text>
                         <View style={[styles.statusBadge, task.status === "Completed" ? styles.statusSubmitted : styles.statusPending]}>
                           <Ionicons 
-                            name={task.status === "Pending" ? "time-outline" : "checkmark-circle-outline"} 
+                            name={task.status === "Completed" ? "checkmark-circle-outline" : "time-outline"} 
                             size={10} 
-                            color={task.status === "Pending" ? Colors.textMuted : Colors.success} 
+                            color={task.status === "Completed" ? Colors.success : Colors.textMuted} 
                           />
                           <Text style={styles.statusText}> {task.status}</Text>
                         </View>
                       </View>
-                      
-                      <Pressable 
-                        style={[styles.taskCheckBtn, task.status === "Completed" && styles.taskCheckBtnActive]}
-                        onPress={() => handleToggleTask(task.id)}
-                      >
-                        <Ionicons 
-                          name={task.status === "Completed" ? "checkbox" : "square-outline"} 
-                          size={24} 
-                          color={task.status === "Completed" ? Colors.success : Colors.borderMuted} 
-                        />
-                      </Pressable>
                     </View>
 
                     <Text style={styles.taskDesc}>{task.description}</Text>
 
                     {task.status === "Pending" && (
                       <Pressable 
-                        style={styles.taskActionBtn}
-                        onPress={() => handleToggleTask(task.id)}
+                        style={[styles.taskActionBtn, { backgroundColor: Colors.textPrimary, borderColor: Colors.textPrimary }]}
+                        onPress={() => {
+                          if (task.id === "handbook") setHandbookModalVisible(true);
+                          if (task.id === "conduct") setConductModalVisible(true);
+                        }}
                       >
-                        <Text style={styles.taskActionBtnText}>Mark as Complete</Text>
+                        <Text style={[styles.taskActionBtnText, { color: "#FFFFFF" }]}>{task.name}</Text>
                       </Pressable>
                     )}
                   </View>
@@ -451,8 +556,141 @@ export function EmployeeOnboardingProcessScreen() {
             </View>
           )}
 
-          {activeTab !== "Profile" && activeTab !== "Documents" && activeTab !== "Tasks" && (
+          {/* Tab Content: Equipment */}
+          {activeTab === "Equipment" && (
+            <View style={styles.tabContent}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
+                <View style={[styles.tableContainer, { minWidth: 960 }]}>
+                  <View style={styles.tableRowHeader}>
+                    <View style={[styles.tableCell, { width: 80 }]}><Text style={styles.tableCellHeader}>Request</Text></View>
+                    <View style={[styles.tableCell, { width: 160 }]}><Text style={styles.tableCellHeader}>Equipment</Text></View>
+                    <View style={[styles.tableCell, { width: 260 }]}><Text style={styles.tableCellHeader}>Description</Text></View>
+                    <View style={[styles.tableCell, { width: 140 }]}><Text style={styles.tableCellHeader}>Delivery Method</Text></View>
+                    <View style={[styles.tableCell, { width: 100 }]}><Text style={styles.tableCellHeader}>Status</Text></View>
+                    <View style={[styles.tableCell, { width: 140 }]}><Text style={styles.tableCellHeader}>Proof of Receipt</Text></View>
+                    <View style={[styles.tableCell, { width: 80 }]}><Text style={styles.tableCellHeader}>Actions</Text></View>
+                  </View>
 
+                  {equipmentList.map((eq, index) => (
+                    <View key={eq.id} style={[styles.tableRow, index === equipmentList.length - 1 && styles.tableRowLast]}>
+                      <View style={[styles.tableCell, { width: 80 }]}>
+                        {eq.status !== "Pending" || eq.deliveryMethod !== "-" ? (
+                          <View style={{ padding: 4 }}>
+                            {eq.requested && <Ionicons name="checkmark-circle-outline" size={20} color={Colors.success} />}
+                          </View>
+                        ) : (
+                          <Pressable onPress={() => handleToggleEquipmentRequest(eq.id)} style={{ padding: 4 }}>
+                            <Ionicons 
+                              name={eq.requested ? "checkbox" : "square-outline"} 
+                              size={20} 
+                              color={eq.requested ? "#0F172A" : Colors.borderMuted} 
+                            />
+                          </Pressable>
+                        )}
+                      </View>
+                      
+                      <View style={[styles.tableCell, { width: 160 }]}>
+                        <Text style={styles.eqName}>
+                          {eq.name}
+                          {eq.required && <Text style={styles.requiredStar}> *</Text>}
+                        </Text>
+                      </View>
+
+                      <View style={[styles.tableCell, { width: 260 }]}>
+                        <Text style={styles.eqDesc}>{eq.description}</Text>
+                      </View>
+
+                      <View style={[styles.tableCell, { width: 140 }]}>
+                        <Text style={styles.eqText}>{eq.deliveryMethod}</Text>
+                      </View>
+
+                      <View style={[styles.tableCell, { width: 100 }]}>
+                        <View style={[
+                          styles.statusBadge, 
+                          eq.status === "Issued" ? { backgroundColor: '#F3E8FF', borderColor: '#D8B4FE', alignSelf: 'flex-start' } : 
+                          eq.status === "Submitted" ? { ...styles.statusSubmitted, alignSelf: 'flex-start' } : 
+                          { ...styles.statusPending, alignSelf: 'flex-start' }
+                        ]}>
+                          <Ionicons 
+                            name={eq.status === "Issued" ? "information-circle-outline" : "alert-circle-outline"} 
+                            size={12} 
+                            color={eq.status === "Issued" ? '#9333EA' : eq.status === "Submitted" ? Colors.success : Colors.textMuted} 
+                          />
+                          <Text style={[styles.statusText, eq.status === "Issued" && { color: '#9333EA' }]}> {eq.status}</Text>
+                        </View>
+                      </View>
+
+                      <View style={[styles.tableCell, { width: 140 }]}>
+                        {eq.status === "Issued" ? (
+                          <Pressable style={styles.uploadBtnOutline} onPress={() => handleUploadEquipment(eq.id)}>
+                            <Ionicons name="cloud-upload-outline" size={14} color={Colors.textPrimary} />
+                            <Text style={styles.uploadBtnOutlineText}>Upload</Text>
+                          </Pressable>
+                        ) : eq.proofFileName ? (
+                          <Text style={styles.fileNameText} numberOfLines={1}>{eq.proofFileName}</Text>
+                        ) : (
+                          <Text style={styles.eqText}>-</Text>
+                        )}
+                      </View>
+
+                      <View style={[styles.tableCell, { width: 80 }]}>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </ScrollView>
+
+              {/* Selected Items Action Bar */}
+              {(() => {
+                const selectedPendingEquipmentCount = equipmentList.filter(eq => eq.requested && eq.status === "Pending" && eq.deliveryMethod === "-").length;
+                if (selectedPendingEquipmentCount === 0) return null;
+                return (
+                  <View style={styles.selectedItemsBar}>
+                    <View style={styles.selectedItemsLeft}>
+                      <Ionicons name="checkmark-circle-outline" size={24} color="#3B82F6" />
+                      <View style={{ flexShrink: 1 }}>
+                        <Text style={styles.selectedItemsTitle}>{selectedPendingEquipmentCount} items selected</Text>
+                        <Text style={styles.selectedItemsSubtitle}>Submit your equipment requests to continue</Text>
+                      </View>
+                    </View>
+                    <Pressable style={styles.submitSelectionBtn} onPress={() => setDeliveryModalVisible(true)}>
+                      <Text style={styles.submitSelectionBtnText}>Submit Selected</Text>
+                    </Pressable>
+                  </View>
+                );
+              })()}
+
+              {/* Remarks & Feedback */}
+              <View style={styles.remarksCard}>
+                <View style={styles.remarksHeader}>
+                  <Ionicons name="chatbox-outline" size={18} color={Colors.textMuted} />
+                  <Text style={styles.remarksTitle}>Remarks & Feedback</Text>
+                </View>
+                
+                <View style={[styles.feedbackItem, { backgroundColor: 'transparent', borderWidth: 0, paddingLeft: 0, paddingBottom: 0 }]}>
+                  <View style={styles.feedbackTop}>
+                    <Text style={styles.feedbackAuthor}>HR Onboarding Officer</Text>
+                    <View style={[styles.feedbackTag, { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0' }]}>
+                      <Text style={[styles.feedbackTagText, { color: '#0F172A' }]}>Equipment</Text>
+                    </View>
+                    <Text style={styles.feedbackTime}>3/21/2026, 2:00:00 PM</Text>
+                  </View>
+                  <Text style={styles.feedbackText}>
+                    Your laptop has been issued. Please upload proof of receipt and confirm once received.
+                  </Text>
+                </View>
+              </View>
+
+              <View style={[styles.requirementsFooter, { flexDirection: 'row' }]}>
+                <Text style={styles.noteTextStrong}>Note: </Text>
+                <Text style={[styles.noteText, { flex: 1, marginLeft: 4 }]}>
+                  When equipment status is "Issued", please upload proof of receipt (photo/document) and click "Confirm Receipt" to complete the process.
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {activeTab !== "Profile" && activeTab !== "Documents" && activeTab !== "Tasks" && activeTab !== "Equipment" && (
             <View style={styles.emptyContent}>
               <Ionicons name="construct-outline" size={48} color={Colors.border} />
               <Text style={styles.emptyText}>{activeTab} section under development</Text>
@@ -488,6 +726,252 @@ export function EmployeeOnboardingProcessScreen() {
         </View>
       </RNModal>
 
+      {/* Handbook Modal */}
+      <RNModal
+        visible={handbookModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setHandbookModalVisible(false)}
+      >
+        <View style={styles.taskModalOverlay}>
+          <View style={styles.taskModalContent}>
+            <View style={styles.taskModalHeader}>
+              <View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={styles.modalTitle}>Review Employee Handbook</Text>
+                  <View style={styles.requiredBadge}><Text style={styles.requiredBadgeText}>Required</Text></View>
+                </View>
+                <Text style={styles.modalSubtitle}>Complete this task to proceed with your onboarding</Text>
+              </View>
+              <Pressable onPress={() => setHandbookModalVisible(false)} style={styles.modalCloseBtn}>
+                <Ionicons name="close" size={20} color={Colors.textPrimary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.taskModalImageContainer}>
+               <View style={[styles.sampleImagePlaceholder, { height: 180, marginBottom: 0, borderStyle: 'solid', backgroundColor: '#B0C4DE', borderColor: 'transparent' }]}>
+                 <Ionicons name="documents-outline" size={60} color="#FFFFFF" />
+               </View>
+            </View>
+
+            <ScrollView 
+              style={styles.taskModalScroll} 
+              onScroll={(e) => {
+                const paddingToBottom = 20;
+                const isBottom = e.nativeEvent.layoutMeasurement.height + e.nativeEvent.contentOffset.y >= e.nativeEvent.contentSize.height - paddingToBottom;
+                if(isBottom) setHandbookScrolled(true);
+              }}
+              scrollEventThrottle={16}
+            >
+              <Text style={styles.taskModalSectionTitle}>EMPLOYEE HANDBOOK</Text>
+              <Text style={styles.taskModalText}>Welcome to our company! This handbook outlines our policies, procedures, and expectations.</Text>
+              
+              <Text style={styles.taskModalSectionBodyTitle}>1. CODE OF CONDUCT</Text>
+              <Text style={styles.taskModalText}>All employees are expected to maintain professional behavior and treat colleagues with respect.</Text>
+
+              <Text style={styles.taskModalSectionBodyTitle}>2. WORK HOURS</Text>
+              <Text style={styles.taskModalText}>Standard work hours are 9:00 AM - 6:00 PM, Monday through Friday.</Text>
+
+              <Text style={styles.taskModalSectionBodyTitle}>3. LEAVE POLICY</Text>
+              <Text style={styles.taskModalText}>- Vacation Leave: 15 days per year{"\n"}- Sick Leave: 10 days per year{"\n"}- Emergency Leave: As needed with manager approval</Text>
+              
+              {!handbookScrolled && (
+                <Text style={styles.taskModalScrollHint}>↓ Scroll down to continue ↓</Text>
+              )}
+            </ScrollView>
+
+            <View style={styles.taskModalFooter}>
+              {handbookScrolled ? (
+                <View style={[styles.taskModalNotice, { backgroundColor: Colors.successLight, borderColor: Colors.success }]}>
+                  <Ionicons name="checkmark-circle-outline" size={16} color={Colors.success} />
+                  <Text style={[styles.taskModalNoticeText, { color: Colors.success }]}>Document fully reviewed. Click "Complete & Submit" below.</Text>
+                </View>
+              ) : (
+                <View style={[styles.taskModalNotice, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
+                  <Ionicons name="alert-circle-outline" size={16} color="#D97706" />
+                  <Text style={[styles.taskModalNoticeText, { color: "#D97706" }]}>Please scroll to the bottom of the document to complete this task</Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.taskModalActions}>
+              <Pressable style={styles.taskModalActionBtnOutline} onPress={() => setHandbookModalVisible(false)}>
+                <Text style={styles.taskModalActionBtnOutlineText}>Close</Text>
+              </Pressable>
+              <Pressable 
+                style={[styles.taskModalActionBtnSolid, !handbookScrolled && { opacity: 0.5 }]} 
+                disabled={!handbookScrolled}
+                onPress={() => handleCompleteTask("handbook")}
+              >
+                <Text style={styles.taskModalActionBtnSolidText}>Complete & Submit</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </RNModal>
+
+      {/* Conduct Modal */}
+      <RNModal
+        visible={conductModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConductModalVisible(false)}
+      >
+        <View style={styles.taskModalOverlay}>
+          <View style={styles.taskModalContent}>
+            <View style={styles.taskModalHeader}>
+              <View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={styles.modalTitle}>Sign Code of Conduct</Text>
+                  <View style={styles.requiredBadge}><Text style={styles.requiredBadgeText}>Required</Text></View>
+                </View>
+                <Text style={styles.modalSubtitle}>Complete this task to proceed with your onboarding</Text>
+              </View>
+              <Pressable onPress={() => setConductModalVisible(false)} style={styles.modalCloseBtn}>
+                <Ionicons name="close" size={20} color={Colors.textPrimary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.taskModalImageContainer}>
+               <View style={[styles.sampleImagePlaceholder, { height: 180, marginBottom: 0, borderStyle: 'solid', backgroundColor: '#334155', borderColor: 'transparent' }]}>
+                 <Text style={{color: '#fff', fontSize: 24, fontWeight: '700', letterSpacing: 4}}>CONCORDE</Text>
+               </View>
+            </View>
+
+            <View style={[styles.conductBox, { marginBottom: 16 }]}>
+              <Text style={styles.taskModalSectionTitle}>CODE OF CONDUCT AGREEMENT</Text>
+              <Text style={styles.taskModalText}>I hereby acknowledge that I have read and understood the company's Code of Conduct.</Text>
+            </View>
+
+            <Pressable 
+               style={[styles.conductBox, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}
+            >
+              <Text style={[styles.taskModalSectionTitle, { color: '#1E40AF' }]}>Acknowledgment Required:</Text>
+              <Text style={[styles.taskModalText, { color: '#1E3A8A' }]}>By checking the completion box below, you acknowledge that you have read, understood, and agree to comply with all the terms outlined above.</Text>
+            </Pressable>
+
+            <View style={[styles.taskModalActions, { marginTop: 20 }]}>
+              <Pressable style={styles.taskModalActionBtnOutline} onPress={() => setConductModalVisible(false)}>
+                <Text style={styles.taskModalActionBtnOutlineText}>Close</Text>
+              </Pressable>
+              <Pressable 
+                style={styles.taskModalActionBtnSolid} 
+                onPress={() => handleCompleteTask("conduct")}
+              >
+                <Text style={styles.taskModalActionBtnSolidText}>I Acknowledge & Agree</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </RNModal>
+
+      {/* Delivery Method Modal */}
+      <RNModal
+        visible={deliveryModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeliveryModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { width: isMobile ? '90%' : 500, padding: 24 }]}>
+            <View style={{ marginBottom: 24 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <Text style={styles.modalTitle}>Choose Delivery Method</Text>
+                <Pressable onPress={() => setDeliveryModalVisible(false)} style={styles.modalCloseBtn}>
+                  <Ionicons name="close" size={20} color={Colors.textSecondary} />
+                </Pressable>
+              </View>
+              <Text style={styles.modalSubtitle}>Submitting {equipmentList.filter(eq => eq.requested && eq.status === "Pending" && eq.deliveryMethod === "-").length} items. How would you like to receive this equipment?</Text>
+            </View>
+
+            <View style={styles.deliveryOptionsContainer}>
+              <Text style={styles.deliverySectionTitle}>Delivery Method</Text>
+
+              {/* Office Option */}
+              <Pressable 
+                style={[
+                  styles.deliveryOptionCard, 
+                  deliveryMethod === "office" ? styles.deliveryOptionCardActiveBlue : styles.deliveryOptionCardInactive
+                ]}
+                onPress={() => setDeliveryMethod("office")}
+              >
+                <Ionicons 
+                  name={deliveryMethod === "office" ? "radio-button-on" : "radio-button-off"} 
+                  size={20} 
+                  color={deliveryMethod === "office" ? "#3B82F6" : Colors.borderMuted} 
+                />
+                <View style={styles.deliveryOptionContent}>
+                  <View style={styles.deliveryOptionTitleRow}>
+                    <Ionicons 
+                      name="location-outline" 
+                      size={18} 
+                      color="#3B82F6" 
+                    />
+                    <Text style={styles.deliveryOptionTitle}>Claim in Office</Text>
+                  </View>
+                  <Text style={styles.deliveryOptionDesc}>
+                    Pick up your equipment from our office location during business hours
+                  </Text>
+                </View>
+              </Pressable>
+
+              {/* Delivery Option */}
+              <Pressable 
+                style={[
+                  styles.deliveryOptionCard, 
+                  deliveryMethod === "delivery" ? styles.deliveryOptionCardActiveGreen : styles.deliveryOptionCardInactive
+                ]}
+                onPress={() => setDeliveryMethod("delivery")}
+              >
+                <Ionicons 
+                  name={deliveryMethod === "delivery" ? "radio-button-on" : "radio-button-off"} 
+                  size={20} 
+                  color={deliveryMethod === "delivery" ? "#22C55E" : Colors.borderMuted} 
+                />
+                <View style={styles.deliveryOptionContent}>
+                  <View style={styles.deliveryOptionTitleRow}>
+                    <Ionicons 
+                      name="car-outline" 
+                      size={18} 
+                      color="#22C55E"  
+                    />
+                    <Text style={styles.deliveryOptionTitle}>Request Delivery</Text>
+                  </View>
+                  <Text style={styles.deliveryOptionDesc}>
+                    Have the equipment delivered to your preferred address
+                  </Text>
+                </View>
+              </Pressable>
+            </View>
+
+            {/* Address Input */}
+            {deliveryMethod === "delivery" && (
+              <View style={styles.deliveryAddressContainer}>
+                <Text style={styles.deliverySectionTitle}>Delivery Address *</Text>
+                <TextInput 
+                  style={styles.deliveryAddressInput}
+                  placeholder="Enter your complete delivery address..."
+                  value={deliveryAddress}
+                  onChangeText={setDeliveryAddress}
+                  multiline
+                />
+                <Text style={styles.deliveryAddressHelper}>
+                  Please provide a complete address including street, city, and postal code
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.deliveryModalFooter}>
+              <Pressable style={styles.btnOutline} onPress={() => setDeliveryModalVisible(false)}>
+                <Text style={styles.btnOutlineText}>Cancel</Text>
+              </Pressable>
+              <Pressable style={styles.btnSolid} onPress={handleSubmitEquipment}>
+                <Text style={styles.btnSolidText}>Confirm & Submit</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </RNModal>
     </SafeAreaView>
   );
 }
@@ -1010,6 +1494,341 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
     color: Colors.primary,
+  },
+  taskModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    padding: 16,
+  },
+  taskModalContent: {
+    backgroundColor: Colors.bgApp,
+    borderRadius: 16,
+    padding: 20,
+    maxHeight: '90%',
+  },
+  taskModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 16,
+  },
+  requiredBadge: {
+    backgroundColor: "#DC2626",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  requiredBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  taskModalImageContainer: {
+    marginBottom: 16,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  taskModalScroll: {
+    maxHeight: 250,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 8,
+    padding: 16,
+    marginBottom: 16,
+  },
+  taskModalSectionTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: Colors.textSecondary,
+    marginBottom: 12,
+  },
+  taskModalSectionBodyTitle: {
+    fontSize: 13,
+    color: Colors.textPrimary,
+    marginBottom: 4,
+  },
+  taskModalText: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    lineHeight: 20,
+    marginBottom: 12,
+  },
+  taskModalScrollHint: {
+    textAlign: "center",
+    color: Colors.primary,
+    fontSize: 12,
+    fontWeight: "600",
+    marginVertical: 12,
+  },
+  taskModalFooter: {
+    marginBottom: 16,
+  },
+  taskModalNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: 6,
+    gap: 8,
+  },
+  taskModalNoticeText: {
+    fontSize: 12,
+    fontWeight: "600",
+    flex: 1,
+  },
+  taskModalActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 12,
+  },
+  taskModalActionBtnOutline: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.bgCard,
+  },
+  taskModalActionBtnOutlineText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: Colors.textPrimary,
+  },
+  taskModalActionBtnSolid: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: "#0F172A",
+  },
+  taskModalActionBtnSolidText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  conductBox: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 8,
+    padding: 16,
+  },
+  tableContainer: {
+    width: '100%',
+    flexDirection: 'column',
+    marginTop: 8,
+  },
+  tableRowHeader: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+  },
+  tableCellHeader: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.textPrimary,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+  },
+  tableRowLast: {
+    borderBottomWidth: 0,
+  },
+  tableCell: {
+    justifyContent: 'center',
+    paddingRight: 8,
+  },
+  eqName: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: Colors.textPrimary,
+  },
+  eqDesc: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+  },
+  eqText: {
+    fontSize: 12,
+    color: Colors.textMuted,
+  },
+  uploadBtnOutline: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 6,
+    alignSelf: 'flex-start',
+  },
+  uploadBtnOutlineText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.textPrimary,
+  },
+  fileNameText: {
+    fontSize: 12,
+    color: Colors.primary,
+    fontWeight: "500",
+  },
+  noteTextStrong: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.textSecondary,
+  },
+  noteText: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+  },
+  modalHeaderRaw: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  deliveryOptionsContainer: {
+    gap: 12,
+  },
+  deliverySectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 8,
+  },
+  deliveryOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 16,
+    gap: 12,
+  },
+  deliveryOptionCardInactive: {
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+  },
+  deliveryOptionCardActiveBlue: {
+    borderColor: '#3B82F6',
+    backgroundColor: '#EFF6FF',
+  },
+  deliveryOptionCardActiveGreen: {
+    borderColor: '#22C55E',
+    backgroundColor: '#F0FDF4',
+  },
+  deliveryOptionContent: {
+    flex: 1,
+  },
+  deliveryOptionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  deliveryOptionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  deliveryOptionDesc: {
+    fontSize: 13,
+    color: '#64748B',
+    lineHeight: 18,
+  },
+  deliveryAddressContainer: {
+    marginTop: 20,
+  },
+  deliveryAddressInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 14,
+    color: '#0F172A',
+    textAlignVertical: 'top',
+    minHeight: 80,
+  },
+  deliveryAddressHelper: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 6,
+  },
+  deliveryModalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+    marginTop: 24,
+  },
+  btnOutline: {
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  btnOutlineText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  btnSolid: {
+    backgroundColor: '#0F172A',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  btnSolidText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  selectedItemsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderRadius: 8,
+    padding: 12,
+    marginVertical: 16,
+  },
+  selectedItemsLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingRight: 10,
+  },
+  selectedItemsTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E3A8A',
+  },
+  selectedItemsSubtitle: {
+    fontSize: 11,
+    color: '#3B82F6',
+    marginTop: 2,
+  },
+  submitSelectionBtn: {
+    backgroundColor: '#0F172A',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 6,
+  },
+  submitSelectionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
   },
 });
 

@@ -18,14 +18,24 @@ import { Sidebar } from "../components/Sidebar";
 import { MobileRoleMenu } from "../components/MobileRoleMenu";
 import { GradientHero } from "../components/GradientHero";
 
+type OnboardingItem = {
+  id: string;
+  name: string;
+  description?: string;
+  required: boolean;
+};
+
 type Template = {
   id: string;
   name: string;
   department: string;
   position: string;
   documents: number;
+  documentList?: OnboardingItem[];
   tasks: number;
+  taskList?: OnboardingItem[];
   equipment: number;
+  equipmentList?: OnboardingItem[];
   deadline: string;
 };
 
@@ -36,8 +46,29 @@ const INITIAL_TEMPLATES: Template[] = [
     department: "Engineering",
     position: "Software Engineer",
     documents: 6,
+    documentList: [
+      { id: "d1", name: "Birth Certificate (PSA)", required: true },
+      { id: "d2", name: "NBI Clearance", required: true },
+      { id: "d3", name: "SSS E-1 Form", required: true },
+      { id: "d4", name: "PhilHealth MDR", required: true },
+      { id: "d5", name: "Pag-IBIG MDF", required: true },
+      { id: "d6", name: "BIR Form 2316", required: false },
+    ],
     tasks: 5,
+    taskList: [
+      { id: "t1", name: "Complete Company Orientation", description: "Watch orientation video and complete quiz", required: true },
+      { id: "t2", name: "IT Security Training", description: "Complete cybersecurity awareness module", required: true },
+      { id: "t3", name: "Set Up Email Signature", description: "Configure official email signature", required: true },
+      { id: "t4", name: "Review Employee Handbook", description: "Read and acknowledge employee handbook", required: true },
+      { id: "t5", name: "Development Environment Setup", description: "Install required development tools", required: true },
+    ],
     equipment: 4,
+    equipmentList: [
+      { id: "e1", name: "MacBook Pro M3", required: true },
+      { id: "e2", name: "External Monitor (27\")", required: true },
+      { id: "e3", name: "Wireless Keyboard", required: false },
+      { id: "e4", name: "Wireless Mouse", required: false },
+    ],
     deadline: "7 days",
   },
   {
@@ -93,12 +124,19 @@ export function SystemAdminOnboardingScreen() {
   const [positions, setPositions] = useState<PositionItem[]>(INITIAL_POSITIONS);
   const [activeTab, setActiveTab] = useState("Templates");
   const [searchQuery, setSearchQuery] = useState("");
-  
+
   // Modal & Form State
   const [isTemplateModalVisible, setIsTemplateModalVisible] = useState(false);
   const [isDeptModalVisible, setIsDeptModalVisible] = useState(false);
   const [isPosModalVisible, setIsPosModalVisible] = useState(false);
-  
+
+  // Edit Template Modal State
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
+  const [editTab, setEditTab] = useState<"Documents" | "Tasks" | "Equipment">("Documents");
+  const [newItemName, setNewItemName] = useState("");
+  const [newItemDesc, setNewItemDesc] = useState("");
+
   const [newTemplate, setNewTemplate] = useState({
     name: "",
     department: "",
@@ -108,7 +146,7 @@ export function SystemAdminOnboardingScreen() {
 
   const [newDeptName, setNewDeptName] = useState("");
   const [newPos, setNewPos] = useState({ title: "", department: "" });
-  
+
   // Custom Pickers State
   const [pickerType, setPickerType] = useState<"department" | "position" | "pos_department" | null>(null);
 
@@ -121,23 +159,23 @@ export function SystemAdminOnboardingScreen() {
     { label: "Total Employees", value: String(totalEmployees), helper: "Across all departments", icon: "people-outline" },
   ];
 
-  const filteredTemplates = templates.filter(t => 
+  const filteredTemplates = templates.filter(t =>
     t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     t.department.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const filteredDepts = departments.filter(d => 
+  const filteredDepts = departments.filter(d =>
     d.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const filteredPositions = positions.filter(p => 
+  const filteredPositions = positions.filter(p =>
     p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     p.department.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleCreateTemplate = () => {
     if (!newTemplate.name || !newTemplate.department || !newTemplate.position) return;
-    
+
     const template: Template = {
       id: Math.random().toString(36).substr(2, 9),
       name: newTemplate.name,
@@ -148,7 +186,7 @@ export function SystemAdminOnboardingScreen() {
       equipment: 0,
       deadline: `${newTemplate.deadline} days`,
     };
-    
+
     setTemplates([template, ...templates]);
     setIsTemplateModalVisible(false);
     setNewTemplate({ name: "", department: "", position: "", deadline: 7 });
@@ -156,29 +194,27 @@ export function SystemAdminOnboardingScreen() {
 
   const handleCreateDepartment = () => {
     if (!newDeptName) return;
-    
+
     const dept: Department = {
       id: Math.random().toString(36).substr(2, 9),
       name: newDeptName,
       employees: 0,
     };
-    
+
     setDepartments([dept, ...departments]);
-    setIsDeptModalVisible(false);
     setNewDeptName("");
   };
 
   const handleCreatePosition = () => {
     if (!newPos.title || !newPos.department) return;
-    
+
     const position: PositionItem = {
       id: Math.random().toString(36).substr(2, 9),
       title: newPos.title,
       department: newPos.department,
     };
-    
+
     setPositions([position, ...positions]);
-    setIsPosModalVisible(false);
     setNewPos({ title: "", department: "" });
   };
 
@@ -201,12 +237,79 @@ export function SystemAdminOnboardingScreen() {
     }));
   };
 
+  const openEditModal = (template: Template) => {
+    const cloned = JSON.parse(JSON.stringify(template));
+    if (!cloned.documentList) cloned.documentList = [];
+    if (!cloned.taskList) cloned.taskList = [];
+    if (!cloned.equipmentList) cloned.equipmentList = [];
+    setEditingTemplate(cloned);
+    setEditTab("Documents");
+    setNewItemName("");
+    setNewItemDesc("");
+    setIsEditModalVisible(true);
+  };
+
+  const handleAddItem = () => {
+    if (!editingTemplate || !newItemName) return;
+    const newItem: OnboardingItem = {
+      id: Math.random().toString(36).substr(2, 9),
+      name: newItemName,
+      description: newItemDesc,
+      required: true,
+    };
+
+    if (editTab === "Documents") {
+      setEditingTemplate({ ...editingTemplate, documentList: [...(editingTemplate.documentList || []), newItem] });
+    } else if (editTab === "Tasks") {
+      setEditingTemplate({ ...editingTemplate, taskList: [...(editingTemplate.taskList || []), newItem] });
+    } else {
+      setEditingTemplate({ ...editingTemplate, equipmentList: [...(editingTemplate.equipmentList || []), newItem] });
+    }
+    setNewItemName("");
+    setNewItemDesc("");
+  };
+
+  const handleRemoveItem = (id: string) => {
+    if (!editingTemplate) return;
+    if (editTab === "Documents") {
+      setEditingTemplate({ ...editingTemplate, documentList: editingTemplate.documentList?.filter(i => i.id !== id) });
+    } else if (editTab === "Tasks") {
+      setEditingTemplate({ ...editingTemplate, taskList: editingTemplate.taskList?.filter(i => i.id !== id) });
+    } else {
+      setEditingTemplate({ ...editingTemplate, equipmentList: editingTemplate.equipmentList?.filter(i => i.id !== id) });
+    }
+  };
+
+  const handleToggleRequired = (id: string) => {
+    if (!editingTemplate) return;
+    const toggle = (list?: OnboardingItem[]) => list?.map(i => i.id === id ? { ...i, required: !i.required } : i);
+
+    if (editTab === "Documents") {
+      setEditingTemplate({ ...editingTemplate, documentList: toggle(editingTemplate.documentList) });
+    } else if (editTab === "Tasks") {
+      setEditingTemplate({ ...editingTemplate, taskList: toggle(editingTemplate.taskList) });
+    } else {
+      setEditingTemplate({ ...editingTemplate, equipmentList: toggle(editingTemplate.equipmentList) });
+    }
+  };
+
+  const handleSaveTemplate = () => {
+    if (!editingTemplate) return;
+    setTemplates(prev => prev.map(t => t.id === editingTemplate.id ? {
+      ...editingTemplate,
+      documents: editingTemplate.documentList?.length || 0,
+      tasks: editingTemplate.taskList?.length || 0,
+      equipment: editingTemplate.equipmentList?.length || 0
+    } : t));
+    setIsEditModalVisible(false);
+  };
+
   const renderPickerOverlay = () => {
     if (pickerType === null) return null;
-    
+
     let items: string[] = [];
     let selectedValue = "";
-    
+
     if (pickerType === "department") {
       items = departments.map(d => d.name);
       selectedValue = newTemplate.department;
@@ -243,6 +346,149 @@ export function SystemAdminOnboardingScreen() {
           </ScrollView>
         </View>
       </View>
+    );
+  };
+
+  const renderEditTemplateModal = () => {
+    if (!editingTemplate) return null;
+
+    const tabs = [
+      { id: "Documents", label: "Documents", icon: "document-text-outline", count: editingTemplate.documentList?.length || 0, list: editingTemplate.documentList },
+      { id: "Tasks", label: "Tasks", icon: "list", count: editingTemplate.taskList?.length || 0, list: editingTemplate.taskList },
+      { id: "Equipment", label: "Equipment", icon: "cube-outline", count: editingTemplate.equipmentList?.length || 0, list: editingTemplate.equipmentList },
+    ];
+
+    const activeTabData = tabs.find(t => t.id === editTab);
+
+    return (
+      <Modal visible={isEditModalVisible} transparent animationType="slide">
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { width: isMobile ? '100%' : 700, height: isMobile ? '80%' : undefined, maxHeight: '90%', padding: 0 }]}>
+            {/* Header */}
+            <View style={[styles.modalHeader, { padding: 24, paddingBottom: 16 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle} numberOfLines={1}>Edit Template: {editingTemplate.name}</Text>
+                <Text style={[styles.modalSubtitle, { marginTop: 4 }]} numberOfLines={1}>Configure documents, tasks, and equipment for this onboarding template</Text>
+              </View>
+              <Pressable onPress={() => setIsEditModalVisible(false)} style={{ padding: 4 }}>
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </Pressable>
+            </View>
+
+            {/* Tabs */}
+            <View style={styles.editTabBar}>
+              {tabs.map(tab => (
+                <Pressable
+                  key={tab.id}
+                  style={[styles.editTabItem, editTab === tab.id && styles.editTabActive, { gap: 4 }]}
+                  onPress={() => {
+                    setEditTab(tab.id as any);
+                    setNewItemName("");
+                    setNewItemDesc("");
+                  }}
+                >
+                  <Ionicons name={tab.icon as any} size={14} color={editTab === tab.id ? "#0F172A" : "#64748B"} />
+                  <Text style={[styles.editTabLabel, editTab === tab.id && styles.editTabLabelActive, { fontSize: 12 }]}>
+                    {isMobile ? tab.label.slice(0, 4) : tab.label} ({tab.count})
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={{ height: 1, backgroundColor: '#E2E8F0', marginHorizontal: 24, marginBottom: 16 }} />
+
+            {/* Table Area */}
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+              <View style={{ paddingHorizontal: 24, paddingBottom: 16 }}>
+                <View style={styles.editTableHeader}>
+                  <Text style={[styles.editTableCol, { flex: 3 }]}>{editTab === "Tasks" ? "Task Name" : editTab === "Equipment" ? "Equipment Name" : "Document Name"}</Text>
+                  <Text style={[styles.editTableCol, { flex: 1.5, textAlign: 'center' }]}>Required</Text>
+                  <Text style={[styles.editTableCol, { flex: 0.8, textAlign: 'center' }]}>Actions</Text>
+                </View>
+
+                {activeTabData?.list?.map((item) => (
+                  <View key={item.id} style={styles.editTableRow}>
+                    <View style={{ flex: 3, paddingRight: 8 }}>
+                      <Text style={[styles.editTableCell, { fontWeight: '600', color: '#0F172A' }]} numberOfLines={1} ellipsizeMode="tail">{item.name}</Text>
+                      {editTab === "Tasks" && item.description && <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }} numberOfLines={1}>{item.description}</Text>}
+                    </View>
+
+                    <View style={{ flex: 1.5, alignItems: 'center' }}>
+                      <Pressable
+                        style={[styles.requiredBadge, !item.required && styles.optionalBadge]}
+                        onPress={() => handleToggleRequired(item.id)}
+                      >
+                        <Text style={[styles.requiredBadgeText, !item.required && styles.optionalBadgeText]}>
+                          {item.required ? "Required" : "Optional"}
+                        </Text>
+                      </Pressable>
+                    </View>
+
+                    <View style={{ flex: 0.8, alignItems: 'center' }}>
+                      <Pressable onPress={() => handleRemoveItem(item.id)}>
+                        <Ionicons name="trash-outline" size={18} color="#EF4444" />
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
+
+                {/* Add New Section */}
+                <View style={[styles.addNewContainer,
+                editTab === "Documents" && { backgroundColor: '#EFF6FF', borderColor: '#DBEAFE' },
+                editTab === "Tasks" && { backgroundColor: '#F0FDF4', borderColor: '#DCFCE7' },
+                editTab === "Equipment" && { backgroundColor: '#F5F3FF', borderColor: '#EDE9FE' }
+                ]}>
+                  <Text style={styles.addNewTitle}>
+                    Add New {editTab === "Equipment" ? "Equipment" : editTab.slice(0, -1)}
+                  </Text>
+                  <View style={styles.addNewRow}>
+                    <TextInput
+                      style={styles.addNewInput}
+                      placeholder={editTab === "Equipment" ? "Equipment name..." : `${editTab.slice(0, -1)} name...`}
+                      value={newItemName}
+                      onChangeText={setNewItemName}
+                    />
+                    <Pressable
+                      style={[styles.addNewBtn, !newItemName && { opacity: 0.5 }]}
+                      onPress={handleAddItem}
+                      disabled={!newItemName}
+                    >
+                      <Ionicons name="add" size={20} color="#FFFFFF" />
+                      <Text style={styles.addNewBtnText}>Add</Text>
+                    </Pressable>
+                  </View>
+                  {editTab === "Tasks" && (
+                    <TextInput
+                      style={[styles.addNewInput, { marginTop: 12, height: 80, textAlignVertical: 'top' }]}
+                      placeholder="Task description (optional)..."
+                      value={newItemDesc}
+                      onChangeText={setNewItemDesc}
+                      multiline
+                    />
+                  )}
+                </View>
+              </View>
+            </ScrollView>
+
+            {/* Footer */}
+            <View style={styles.editModalFooter}>
+              <Pressable
+                style={styles.cancelButton}
+                onPress={() => setIsEditModalVisible(false)}
+              >
+                <Text style={styles.cancelButtonText}>Close</Text>
+              </Pressable>
+              <Pressable
+                style={styles.createButton}
+                onPress={handleSaveTemplate}
+              >
+                <Ionicons name="save-outline" size={18} color="#FFFFFF" />
+                <Text style={styles.createButtonText}>Save Changes</Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     );
   };
 
@@ -300,16 +546,28 @@ export function SystemAdminOnboardingScreen() {
             {/* System Configuration Sections */}
             <View style={styles.sectionCard}>
               <Text style={styles.sectionTitle}>System Configuration</Text>
-              
+
               <View style={styles.tabBar}>
-                {["Templates", "Departments", "Positions"].map((tab) => (
+                {[
+                  { id: "Templates", label: "Templates", icon: "clipboard-outline" },
+                  { id: "Departments", label: "Departments", icon: "business-outline" },
+                  { id: "Positions", label: "Positions", icon: "id-card-outline" }
+                ].map((tab) => (
                   <Pressable
-                    key={tab}
-                    onPress={() => setActiveTab(tab)}
-                    style={[styles.tab, activeTab === tab && styles.activeTab]}
+                    key={tab.id}
+                    onPress={() => setActiveTab(tab.id)}
+                    style={[styles.tab, activeTab === tab.id && styles.activeTab]}
                   >
-                    <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>
-                      {tab === "Templates" ? "Onboarding Templates" : tab}
+                    <Ionicons
+                      name={tab.icon as any}
+                      size={18}
+                      color={activeTab === tab.id ? "#0F172A" : "#64748B"}
+                    />
+                    <Text
+                      style={[styles.tabText, activeTab === tab.id && styles.activeTabText]}
+                      numberOfLines={1}
+                    >
+                      {tab.label}
                     </Text>
                   </Pressable>
                 ))}
@@ -325,7 +583,7 @@ export function SystemAdminOnboardingScreen() {
                     onChangeText={setSearchQuery}
                   />
                 </View>
-                <Pressable 
+                <Pressable
                   style={styles.addButton}
                   onPress={() => {
                     if (activeTab === "Templates") setIsTemplateModalVisible(true);
@@ -353,10 +611,13 @@ export function SystemAdminOnboardingScreen() {
                           </Text>
                         </View>
                         <View style={styles.actionButtons}>
-                          <Pressable style={styles.iconButton}>
+                          <Pressable
+                            style={styles.iconButton}
+                            onPress={() => openEditModal(template)}
+                          >
                             <Feather name="edit-2" size={16} color="#64748B" />
                           </Pressable>
-                          <Pressable 
+                          <Pressable
                             style={styles.iconButton}
                             onPress={() => handleDeleteTemplate(template.id)}
                           >
@@ -391,79 +652,72 @@ export function SystemAdminOnboardingScreen() {
               {/* Departments Tab */}
               {activeTab === "Departments" && (
                 <View style={styles.listContainer}>
-                  {!isMobile && (
-                    <View style={styles.tableHeader}>
-                      <Text style={[styles.columnHeader, { flex: 2 }]}>Department Name</Text>
-                      <Text style={[styles.columnHeader, { flex: 1, textAlign: "center" }]}>Employee Count</Text>
-                      <Text style={[styles.columnHeader, { flex: 0.5, textAlign: "right" }]}>Actions</Text>
+                  <View style={{ width: '100%', paddingBottom: 16 }}>
+                    <View style={[styles.editTableHeader, { backgroundColor: '#FFFFFF' }]}>
+                      <Text style={[styles.editTableCol, { flex: 2.5, paddingLeft: 8 }]} numberOfLines={1}>Department Name</Text>
+                      <Text style={[styles.editTableCol, { flex: 2, textAlign: 'center' }]} numberOfLines={1}>Employee Count</Text>
+                      <Text style={[styles.editTableCol, { flex: 1, textAlign: 'center', minWidth: 60 }]} numberOfLines={1}>Actions</Text>
                     </View>
-                  )}
 
-                  {filteredDepts.map((dept) => (
-                    <View key={dept.id} style={[styles.rowItem, isMobile && styles.deptCard]}>
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.deptHeader}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.deptName}>{dept.name}</Text>
-                            <View style={styles.countBadge}>
-                              <Ionicons name="people-outline" size={14} color="#64748B" />
-                              <Text style={styles.countText}>{dept.employees} employees</Text>
-                            </View>
+                    {filteredDepts.map((dept) => (
+                      <View key={dept.id} style={styles.editTableRow}>
+                        <Text style={[styles.editTableCell, { flex: 2.5, fontWeight: '600', color: '#0F172A', paddingLeft: 8 }]} numberOfLines={1} ellipsizeMode="tail">
+                          {dept.name}
+                        </Text>
+                        <View style={{ flex: 2, alignItems: 'center' }}>
+                          <View style={styles.countBadge}>
+                            <Text style={styles.countText} numberOfLines={1}>{dept.employees} employees</Text>
                           </View>
-                          <Pressable 
-                            style={styles.deleteBtn}
-                            onPress={() => handleDeleteDept(dept.id)}
-                          >
-                            <Feather name="trash-2" size={18} color="#EF4444" />
+                        </View>
+                        <View style={{ flex: 1, alignItems: 'center', minWidth: 60 }}>
+                          <Pressable onPress={() => handleDeleteDept(dept.id)}>
+                            <Ionicons name="trash-outline" size={18} color="#EF4444" />
                           </Pressable>
                         </View>
                       </View>
-                    </View>
-                  ))}
+                    ))}
+                  </View>
                 </View>
               )}
 
+              {/* Positions Tab */}
               {activeTab === "Positions" && (
                 <View style={styles.listContainer}>
-                  {!isMobile && (
-                    <View style={styles.tableHeader}>
-                      <Text style={[styles.columnHeader, { flex: 2 }]}>Position Title</Text>
-                      <Text style={[styles.columnHeader, { flex: 1, textAlign: "center" }]}>Department</Text>
-                      <Text style={[styles.columnHeader, { flex: 0.5, textAlign: "right" }]}>Actions</Text>
+                  <View style={{ width: '100%', paddingBottom: 16 }}>
+                    <View style={[styles.editTableHeader, { backgroundColor: '#FFFFFF' }]}>
+                      <Text style={[styles.editTableCol, { flex: 2.5, paddingLeft: 8 }]} numberOfLines={1}>Position Title</Text>
+                      <Text style={[styles.editTableCol, { flex: 2, textAlign: 'center' }]} numberOfLines={1}>Department</Text>
+                      <Text style={[styles.editTableCol, { flex: 1, textAlign: 'center', minWidth: 60 }]} numberOfLines={1}>Actions</Text>
                     </View>
-                  )}
 
-                  {filteredPositions.map((pos) => (
-                    <View key={pos.id} style={[styles.rowItem, isMobile && styles.deptCard]}>
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.deptHeader}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.deptName}>{pos.title}</Text>
-                            <View style={styles.countBadge}>
-                              <Ionicons name="business-outline" size={14} color="#64748B" />
-                              <Text style={styles.countText}>{pos.department}</Text>
-                            </View>
-                          </View>
-                          <Pressable 
-                            style={styles.deleteBtn}
-                            onPress={() => handleDeletePos(pos.id)}
-                          >
-                            <Feather name="trash-2" size={18} color="#EF4444" />
+                    {filteredPositions.map((pos) => (
+                      <View key={pos.id} style={styles.editTableRow}>
+                        <Text style={[styles.editTableCell, { flex: 2.5, fontWeight: '600', color: '#0F172A', paddingLeft: 8 }]} numberOfLines={1} ellipsizeMode="tail">
+                          {pos.title}
+                        </Text>
+                        <View style={{ flex: 2, alignItems: 'center' }}>
+                          <Text style={[styles.editTableCell, { color: '#64748B' }]} numberOfLines={1} ellipsizeMode="tail">
+                            {pos.department}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1, alignItems: 'center', minWidth: 60 }}>
+                          <Pressable onPress={() => handleDeletePos(pos.id)}>
+                            <Ionicons name="trash-outline" size={18} color="#EF4444" />
                           </Pressable>
                         </View>
                       </View>
-                    </View>
-                  ))}
+                    ))}
+                  </View>
                 </View>
               )}
 
-              {((activeTab === "Templates" && filteredTemplates.length === 0) || 
+              {((activeTab === "Templates" && filteredTemplates.length === 0) ||
                 (activeTab === "Departments" && filteredDepts.length === 0) ||
                 (activeTab === "Positions" && filteredPositions.length === 0)) && (
-                <View style={styles.emptyState}>
-                  <Text style={styles.emptyStateText}>No items found.</Text>
-                </View>
-              )}
+                  <View style={styles.emptyState}>
+                    <Text style={styles.emptyStateText}>No items found.</Text>
+                  </View>
+                )}
             </View>
           </ScrollView>
         </View>
@@ -471,7 +725,7 @@ export function SystemAdminOnboardingScreen() {
 
       {/* Create Template Modal */}
       <Modal visible={isTemplateModalVisible} transparent animationType="fade">
-        <KeyboardAvoidingView 
+        <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.modalOverlay}
         >
@@ -498,7 +752,7 @@ export function SystemAdminOnboardingScreen() {
 
             <View style={styles.formGroup}>
               <Text style={styles.label}>Department</Text>
-              <Pressable 
+              <Pressable
                 style={styles.selectInput}
                 onPress={() => setPickerType("department")}
               >
@@ -511,7 +765,7 @@ export function SystemAdminOnboardingScreen() {
 
             <View style={styles.formGroup}>
               <Text style={styles.label}>Position</Text>
-              <Pressable 
+              <Pressable
                 style={styles.selectInput}
                 onPress={() => setPickerType("position")}
               >
@@ -525,14 +779,14 @@ export function SystemAdminOnboardingScreen() {
             <View style={styles.formGroup}>
               <Text style={styles.label}>Deadline (days)</Text>
               <View style={styles.spinbox}>
-                <Pressable 
+                <Pressable
                   style={styles.spinButton}
                   onPress={() => adjustDeadline(-1)}
                 >
                   <Ionicons name="remove" size={20} color="#1E3A8A" />
                 </Pressable>
                 <Text style={styles.spinValue}>{newTemplate.deadline}</Text>
-                <Pressable 
+                <Pressable
                   style={styles.spinButton}
                   onPress={() => adjustDeadline(1)}
                 >
@@ -542,13 +796,13 @@ export function SystemAdminOnboardingScreen() {
             </View>
 
             <View style={styles.modalActions}>
-              <Pressable 
+              <Pressable
                 style={styles.cancelButton}
                 onPress={() => setIsTemplateModalVisible(false)}
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </Pressable>
-              <Pressable 
+              <Pressable
                 style={[styles.createButton, (!newTemplate.name || !newTemplate.department || !newTemplate.position) && { opacity: 0.5 }]}
                 onPress={handleCreateTemplate}
               >
@@ -565,108 +819,83 @@ export function SystemAdminOnboardingScreen() {
 
       {/* Add Department Modal */}
       <Modal visible={isDeptModalVisible} transparent animationType="fade">
-        <KeyboardAvoidingView 
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.modalOverlay}
-        >
+        <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Add New Department</Text>
-                <Text style={styles.modalSubtitle}>Create a new department in the system</Text>
+                <Text style={styles.modalSubtitle}>Create a new organizational unit</Text>
               </View>
               <Pressable onPress={() => setIsDeptModalVisible(false)}>
                 <Ionicons name="close" size={24} color="#6B7280" />
               </Pressable>
             </View>
-
             <View style={styles.formGroup}>
               <Text style={styles.label}>Department Name</Text>
               <TextInput
                 style={styles.input}
-                placeholder="e.g., Human Resources"
+                placeholder="e.g., Engineering"
                 value={newDeptName}
                 onChangeText={setNewDeptName}
               />
             </View>
-
             <View style={styles.modalActions}>
-              <Pressable 
-                style={styles.cancelButton}
-                onPress={() => setIsDeptModalVisible(false)}
-              >
+              <Pressable style={styles.cancelButton} onPress={() => setIsDeptModalVisible(false)}>
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </Pressable>
-              <Pressable 
-                style={[styles.createButton, !newDeptName && { opacity: 0.5 }]}
-                onPress={handleCreateDepartment}
-              >
-                <Ionicons name="add" size={20} color="#FFFFFF" />
+              <Pressable style={styles.createButton} onPress={handleCreateDepartment}>
                 <Text style={styles.createButtonText}>Add Department</Text>
               </Pressable>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
 
       {/* Add Position Modal */}
       <Modal visible={isPosModalVisible} transparent animationType="fade">
-        <KeyboardAvoidingView 
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.modalOverlay}
-        >
+        <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Add New Position</Text>
-                <Text style={styles.modalSubtitle}>Create a new position type in the system</Text>
+                <Text style={styles.modalSubtitle}>Define a new job role</Text>
               </View>
               <Pressable onPress={() => setIsPosModalVisible(false)}>
                 <Ionicons name="close" size={24} color="#6B7280" />
               </Pressable>
             </View>
-
             <View style={styles.formGroup}>
               <Text style={styles.label}>Position Title</Text>
               <TextInput
                 style={styles.input}
-                placeholder="e.g., Lead Developer"
+                placeholder="e.g., Senior Frontend Developer"
                 value={newPos.title}
                 onChangeText={(text) => setNewPos({ ...newPos, title: text })}
               />
             </View>
-
             <View style={styles.formGroup}>
               <Text style={styles.label}>Department</Text>
-              <Pressable 
-                style={styles.selectInput}
-                onPress={() => setPickerType("pos_department")}
-              >
-                <Text style={[styles.selectInputText, !newPos.department && { color: "#94A3B8" }]}>
+              <Pressable style={styles.selectInput} onPress={() => setPickerType("pos_department")}>
+                <Text style={{ color: newPos.department ? "#0F172A" : "#94A3B8" }}>
                   {newPos.department || "Select department"}
                 </Text>
                 <Ionicons name="chevron-down" size={20} color="#94A3B8" />
               </Pressable>
             </View>
-
             <View style={styles.modalActions}>
-              <Pressable 
-                style={styles.cancelButton}
-                onPress={() => setIsPosModalVisible(false)}
-              >
+              <Pressable style={styles.cancelButton} onPress={() => setIsPosModalVisible(false)}>
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </Pressable>
-              <Pressable 
-                style={[styles.createButton, (!newPos.title || !newPos.department) && { opacity: 0.5 }]}
-                onPress={handleCreatePosition}
-              >
-                <Ionicons name="add" size={20} color="#FFFFFF" />
+              <Pressable style={styles.createButton} onPress={handleCreatePosition}>
                 <Text style={styles.createButtonText}>Add Position</Text>
               </Pressable>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
+
+      {/* Edit Template Modal Output */}
+      {renderEditTemplateModal()}
     </SafeAreaView>
   );
 }
@@ -766,10 +995,10 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: "row",
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#E2E8F0",
     borderRadius: 12,
     padding: 4,
-    marginBottom: 20,
+    marginBottom: 24,
   },
   tab: {
     flex: 1,
@@ -780,24 +1009,26 @@ const styles = StyleSheet.create({
   activeTab: {
     backgroundColor: "#FFFFFF",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 4,
   },
   tabText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "600",
     color: "#64748B",
   },
   activeTabText: {
-    color: "#1E3A8A",
-    fontWeight: "700",
+    color: "#0F172A",
+    fontWeight: "800",
   },
   searchRow: {
     flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: 'center',
     gap: 12,
-    marginBottom: 16,
+    marginBottom: 20,
   },
   searchBar: {
     flex: 1,
@@ -909,7 +1140,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
-  
+
   // Departments Tab Styles
   deptCard: {
     backgroundColor: "#FFFFFF",
@@ -936,19 +1167,18 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   countBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F1F5F9",
-    alignSelf: "flex-start",
-    paddingHorizontal: 8,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6,
-    gap: 4,
+    borderRadius: 8,
+    minWidth: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   countText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#64748B",
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748B',
   },
   deleteBtn: {
     width: 36,
@@ -983,7 +1213,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#F1F5F9",
   },
-  
+
   // Modal Styles
   modalOverlay: {
     flex: 1,
@@ -1112,7 +1342,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#FFFFFF",
   },
-  
+
   // Picker Styles
   pickerOverlay: {
     backgroundColor: "rgba(0,0,0,0.1)",
@@ -1148,4 +1378,163 @@ const styles = StyleSheet.create({
     color: "#0F172A",
     fontWeight: "500",
   },
+  editTabBar: {
+    flexDirection: 'row',
+    backgroundColor: '#E2E8F0',
+    borderRadius: 14,
+    marginHorizontal: 24,
+    marginBottom: 20,
+    padding: 6,
+  },
+  editTabItem: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  editTabActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  editTabLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  editTabLabelActive: {
+    color: '#0F172A',
+    fontWeight: '700',
+  },
+  editTableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+  },
+  editTableCol: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: 0.5,
+  },
+  editTableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  editTableCell: {
+    fontSize: 14,
+  },
+  requiredBadge: {
+    backgroundColor: '#0F172A',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  requiredBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  optionalBadge: {
+    backgroundColor: '#E2E8F0',
+  },
+  optionalBadgeText: {
+    color: '#475569',
+  },
+  addNewContainer: {
+    marginTop: 16,
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 12,
+    padding: 16,
+  },
+  addNewTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 12,
+  },
+  addNewRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  addNewInput: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  addNewBtn: {
+    backgroundColor: '#0F172A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  addNewBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  editModalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+    padding: 24,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    backgroundColor: '#FAFAFA',
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
+  },
+  modalCancelBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+  },
+  modalCancelBtnText: {
+    color: '#0F172A',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  modalSaveBtn: {
+    backgroundColor: '#0F172A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  modalSaveBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  }
 });

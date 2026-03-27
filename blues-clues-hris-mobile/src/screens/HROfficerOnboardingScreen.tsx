@@ -160,12 +160,7 @@ export function HROfficerOnboardingScreen() {
       ] : id === "2" ? [
         { title: "MacBook Air M2", category: "Laptop", requested: "3/18/2026", issued: "3/20/2026", status: "For Review", file: "receipt_laptop.pdf", needsAction: true },
         { title: "Wireless Mouse", category: "Accessories", requested: "3/18/2026", issued: "3/20/2026", status: "For Review", file: "receipt_mouse.pdf", needsAction: true },
-      ] : [{ title: "Generic Item", category: "General", requested: "", issued: "", status: "Pending", file: "" }],
-
-      "HR Forms": [
-        { title: "Personal Information Form", subtitle: "Complete personal and emergency contact details", status: "Incomplete" },
-        { title: "BIR Form 2316", subtitle: "Tax withholding information", status: "Incomplete" },
-      ]
+      ] : [{ title: "Generic Item", category: "General", requested: "", issued: "", status: "Pending", file: "" }]
     };
 
     setChecklistData(prev => ({ ...prev, [id]: initialData }));
@@ -197,7 +192,7 @@ export function HROfficerOnboardingScreen() {
   };
 
   const getCalculatedProgress = (id: string) => {
-    const tabs = ["Documents", "Tasks", "Equipment", "HR Forms"];
+    const tabs = ["Documents", "Tasks", "Equipment"];
     let totalItems = 0;
     let completedPoints = 0;
 
@@ -320,7 +315,6 @@ export function HROfficerOnboardingScreen() {
     const CATEGORIES = [
       { id: "Profile", icon: "person-outline" },
       { id: "Documents", icon: "document-outline" },
-      { id: "HR Forms", icon: "reader-outline" },
       { id: "Tasks", icon: "checkbox-outline" },
       { id: "Equipment", icon: "briefcase-outline" },
     ];
@@ -504,26 +498,6 @@ export function HROfficerOnboardingScreen() {
                       </Pressable>
                     </View>
                   </View>
-                </View>
-              )}
-
-              {activeDetailTab === "HR Forms" && (
-                <View>
-                  {getEmployeeChecklist(selectedEmployee.id, "HR Forms").map((form: any, i: number) => (
-                    <View key={i} style={styles.checklistCard}>
-                      <View style={styles.checklistCardHeader}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.cardItemTitle}>{form.title}</Text>
-                          <Text style={styles.cardItemSubtitle}>{form.subtitle}</Text>
-                        </View>
-                        <View style={styles.incompleteBadge}>
-                          <Ionicons name="checkmark-done" size={14} color="#64748B" />
-                          <Text style={styles.incompleteBadgeText}>{form.status}</Text>
-                        </View>
-                      </View>
-                      <Text style={{ marginTop: 12, color: '#64748B', fontSize: 13 }}>No submission yet</Text>
-                    </View>
-                  ))}
                 </View>
               )}
 

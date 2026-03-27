@@ -54,15 +54,15 @@ export const SignUpScreen = ({ navigation }: any) => {
     setLoading(true);
     const res = await applicantLogin(email.trim(), password, rememberMe);
     setLoading(false);
-    if (!res.ok) { Alert.alert("Sign In Failed", res.error); return; }
-    await saveSession(res.user, rememberMe);
-    navigation.replace("ApplicantDashboard", { session: res.user });
+    if (!res.ok) { Alert.alert("Sign In Failed", (res as any).error); return; }
+    await saveSession((res as any).user, rememberMe);
+    navigation.replace("ApplicantDashboard", { session: (res as any).user });
   }
 
   async function onCreateAccount() {
     setLoading(true);
     const regRes = await applicantRegister(fullName.trim(), email2.trim(), pw1);
-    if (!regRes.ok) { setLoading(false); Alert.alert("Registration Failed", regRes.error); return; }
+    if (!regRes.ok) { setLoading(false); Alert.alert("Registration Failed", (regRes as any).error); return; }
     const loginRes = await applicantLogin(email2.trim(), pw1, rememberMe);
     setLoading(false);
     if (!loginRes.ok) {
@@ -73,8 +73,8 @@ export const SignUpScreen = ({ navigation }: any) => {
       );
       return;
     }
-    await saveSession(loginRes.user, rememberMe);
-    navigation.replace("ApplicantDashboard", { session: loginRes.user });
+    await saveSession((loginRes as any).user, rememberMe);
+    navigation.replace("ApplicantDashboard", { session: (loginRes as any).user });
   }
 
   return (
