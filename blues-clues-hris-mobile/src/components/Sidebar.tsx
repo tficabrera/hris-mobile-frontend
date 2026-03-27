@@ -46,6 +46,7 @@ export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }
       if (screenName === "Users")     { switchTo("SystemAdminUsers");     return; }
       if (screenName === "Billing")   { switchTo("SystemAdminBilling");   return; }
       if (screenName === "AuditLogs") { switchTo("SystemAdminAuditLogs"); return; }
+      if (screenName === "Onboarding") { switchTo("SystemAdminOnboarding"); return; }
     }
 
     if (role === "manager") {
@@ -56,6 +57,7 @@ export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }
 
     if (role === "hr") {
       if (screenName === "Dashboard")   { switchTo("HROfficerDashboard");   return; }
+      if (screenName === "Onboarding")  { switchTo("HROfficerOnboarding");  return; }
       if (screenName === "Timekeeping") { switchTo("HROfficerTimekeeping"); return; }
       if (screenName === "Recruitment") { switchTo("HROfficerRecruitment"); return; }
     }
@@ -108,6 +110,8 @@ export const Sidebar = ({ role, userName, email = "", activeScreen, navigation }
         return <Feather name="users" size={17} color={color} />;
       case "AuditLogs":
         return <Ionicons name="shield-checkmark-outline" size={17} color={color} />;
+      case "Onboarding":
+        return <Ionicons name="clipboard-outline" size={17} color={color} />;
       case "Team":
         return <Feather name="users" size={17} color={color} />;
       case "Approvals":

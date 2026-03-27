@@ -3,6 +3,7 @@ import { UserRole } from "../services/auth";
 export const MENU_CONFIG: Record<UserRole, { name: string; label: string }[]> = {
   hr: [
     { name: "Dashboard", label: "Dashboard" },
+    { name: "Onboarding", label: "Onboarding" },
     { name: "Timekeeping", label: "Timekeeping" },
     { name: "Recruitment", label: "Recruitment" },
   ],
@@ -13,6 +14,7 @@ export const MENU_CONFIG: Record<UserRole, { name: string; label: string }[]> = 
   ],
   employee: [
     { name: "Dashboard", label: "Dashboard" },
+    { name: "Onboarding", label: "Onboarding" },
     { name: "Timekeeping", label: "Timekeeping" },
   ],
   applicant: [
@@ -23,12 +25,14 @@ export const MENU_CONFIG: Record<UserRole, { name: string; label: string }[]> = 
   system_admin: [
     { name: "Dashboard", label: "Dashboard" },
     { name: "Users", label: "Users" },
+    { name: "Onboarding", label: "Onboarding" },
     { name: "AuditLogs", label: "Audit Logs" },
     { name: "Billing", label: "Billing" },
   ],
   admin: [
     { name: "Dashboard", label: "Dashboard" },
     { name: "Users", label: "Users" },
+    { name: "Onboarding", label: "Onboarding" },
     { name: "AuditLogs", label: "Audit Logs" },
     { name: "Billing", label: "Billing" },
   ],

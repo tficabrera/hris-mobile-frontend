@@ -19,7 +19,13 @@ import { SystemAdminDashboardScreen } from "../screens/SystemAdminDashboardScree
 import { SystemAdminUsersScreen } from "../screens/SystemAdminUsersScreen";
 import { SystemAdminBillingScreen } from "../screens/SystemAdminBillingScreen";
 import { SystemAdminAuditLogsScreen } from "../screens/SystemAdminAuditLogsScreen";
+import { SystemAdminOnboardingScreen } from "../screens/SystemAdminOnboardingScreen";
+import { HROfficerOnboardingScreen } from "../screens/HROfficerOnboardingScreen";
 import { EmployeeTimekeepingScreen } from "../screens/EmployeeTimekeepingScreen";
+import { EmployeeOnboardingScreen } from "../screens/EmployeeOnboardingScreen";
+import { EmployeeOnboardingProcessScreen } from "../screens/EmployeeOnboardingProcessScreen";
+
+
 
 type SessionParam = { session: { name: string; role: string; email: string } };
 
@@ -30,6 +36,8 @@ export type RootStackParamList = {
 
   // Employee
   EmployeeDashboard: SessionParam;
+  EmployeeOnboarding: SessionParam;
+  EmployeeOnboardingProcess: SessionParam;
   EmployeeTimekeeping: SessionParam;
 
   // Manager
@@ -39,6 +47,7 @@ export type RootStackParamList = {
 
   // HR Officer
   HROfficerDashboard: SessionParam;
+  HROfficerOnboarding: SessionParam;
   HROfficerRecruitment: SessionParam;
   HROfficerTimekeeping: SessionParam;
 
@@ -52,6 +61,7 @@ export type RootStackParamList = {
   SystemAdminUsers: SessionParam;
   SystemAdminBilling: SessionParam;
   SystemAdminAuditLogs: SessionParam;
+  SystemAdminOnboarding: SessionParam;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -71,7 +81,11 @@ export function AppNavigator() {
 
         {/* Employee */}
         <Stack.Screen name="EmployeeDashboard" component={EmployeeDashboardScreen} />
+        <Stack.Screen name="EmployeeOnboarding" component={EmployeeOnboardingScreen} />
+        <Stack.Screen name="EmployeeOnboardingProcess" component={EmployeeOnboardingProcessScreen} />
         <Stack.Screen name="EmployeeTimekeeping" component={EmployeeTimekeepingScreen} />
+
+
 
         {/* Manager */}
         <Stack.Screen name="ManagerDashboard" component={ManagerDashboardScreen} />
@@ -80,6 +94,7 @@ export function AppNavigator() {
 
         {/* HR Officer */}
         <Stack.Screen name="HROfficerDashboard" component={HROfficerDashboardScreen} />
+        <Stack.Screen name="HROfficerOnboarding" component={HROfficerOnboardingScreen} />
         <Stack.Screen name="HROfficerRecruitment" component={HROfficerRecruitmentScreen} />
         <Stack.Screen name="HROfficerTimekeeping" component={HROfficerTimekeepingScreen} />
 
@@ -93,6 +108,7 @@ export function AppNavigator() {
         <Stack.Screen name="SystemAdminUsers" component={SystemAdminUsersScreen} />
         <Stack.Screen name="SystemAdminBilling" component={SystemAdminBillingScreen} />
         <Stack.Screen name="SystemAdminAuditLogs" component={SystemAdminAuditLogsScreen} />
+        <Stack.Screen name="SystemAdminOnboarding" component={SystemAdminOnboardingScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

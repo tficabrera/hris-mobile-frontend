@@ -50,6 +50,7 @@ export function MobileRoleMenu({
       if (screenName === "Users")     { switchTo("SystemAdminUsers");     return; }
       if (screenName === "Billing")   { switchTo("SystemAdminBilling");   return; }
       if (screenName === "AuditLogs") { switchTo("SystemAdminAuditLogs"); return; }
+      if (screenName === "Onboarding") { switchTo("SystemAdminOnboarding"); return; }
     }
 
     if (role === "manager") {
@@ -60,12 +61,14 @@ export function MobileRoleMenu({
 
     if (role === "hr") {
       if (screenName === "Dashboard")   { switchTo("HROfficerDashboard");   return; }
+      if (screenName === "Onboarding")  { switchTo("HROfficerOnboarding");  return; }
       if (screenName === "Timekeeping") { switchTo("HROfficerTimekeeping"); return; }
       if (screenName === "Recruitment") { switchTo("HROfficerRecruitment"); return; }
     }
 
     if (role === "employee") {
       if (screenName === "Dashboard")   { switchTo("EmployeeDashboard");   return; }
+      if (screenName === "Onboarding")  { switchTo("EmployeeOnboarding");  return; }
       if (screenName === "Timekeeping") { switchTo("EmployeeTimekeeping"); return; }
     }
 
